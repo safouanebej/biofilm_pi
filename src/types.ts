@@ -1,7 +1,7 @@
 export type CameraConfig = {
   id: string
   name: string
-  ipAddress?: string
+  endpoint: string
 }
 
 export type CameraStatus = 'online' | 'offline' | 'running' | 'idle' | 'unknown'

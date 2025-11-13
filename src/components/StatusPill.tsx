@@ -14,7 +14,6 @@ type StatusPillProps = {
 
 export const StatusPill = ({ status }: StatusPillProps) => {
   const { label, color } = statusMap[status] ?? statusMap.unknown
-
   return (
     <span className="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-100 ring-1 ring-slate-700">
       <span className={`h-2.5 w-2.5 rounded-full ${color}`} />

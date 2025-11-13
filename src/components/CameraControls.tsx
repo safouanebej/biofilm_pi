@@ -20,13 +20,13 @@ type CameraControlsProps = {
 type CameraFormState = {
   id: string
   name: string
-  ipAddress: string
+  endpoint: string
 }
 
 const emptyForm: CameraFormState = {
   id: '',
   name: '',
-  ipAddress: '',
+  endpoint: '',
 }
 
 export const CameraControls = ({
@@ -49,8 +49,8 @@ export const CameraControls = ({
   const selectedStatus = selectedCameraId ? statuses[selectedCameraId] : undefined
 
   const submitDisabled = useMemo(() => {
-    return formState.id.trim().length === 0 || formState.name.trim().length === 0
-  }, [formState.id, formState.name])
+    return formState.id.trim().length === 0 || formState.name.trim().length === 0 || formState.endpoint.trim().length === 0
+  }, [formState.id, formState.name, formState.endpoint])
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -59,7 +59,7 @@ export const CameraControls = ({
     const payload: CameraConfig = {
       id: formState.id.trim(),
       name: formState.name.trim(),
-      ipAddress: formState.ipAddress.trim() || undefined,
+      endpoint: formState.endpoint.trim(),
     }
 
     if (editingId) {
@@ -79,7 +79,7 @@ export const CameraControls = ({
     setFormState({
       id: camera.id,
       name: camera.name,
-      ipAddress: camera.ipAddress ?? '',
+      endpoint: camera.endpoint,
     })
   }
 
@@ -171,7 +171,7 @@ export const CameraControls = ({
                   onChange={(event) => setFormState((prev) => ({ ...prev, id: event.target.value }))}
                   disabled={Boolean(editingId)}
                   className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-white outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/40 disabled:cursor-not-allowed disabled:bg-slate-800"
-                  placeholder="cam-1"
+                  placeholder="camera-1"
                   required
                 />
               </label>
@@ -189,13 +189,14 @@ export const CameraControls = ({
               </label>
 
               <label className="col-span-1 flex flex-col text-sm text-slate-300">
-                <span className="mb-1 font-medium">IP / Endpoint</span>
+                <span className="mb-1 font-medium">Endpoint</span>
                 <input
                   type="text"
-                  value={formState.ipAddress}
-                  onChange={(event) => setFormState((prev) => ({ ...prev, ipAddress: event.target.value }))}
+                  value={formState.endpoint}
+                  onChange={(event) => setFormState((prev) => ({ ...prev, endpoint: event.target.value }))}
                   className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-white outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/40"
-                  placeholder="192.168.1.20"
+                  placeholder="192.168.7.2:18081"
+                  required
                 />
               </label>
             </div>
@@ -228,7 +229,7 @@ export const CameraControls = ({
                 >
                   <div>
                     <p className="font-semibold">{camera.name}</p>
-                    <p className="text-xs text-slate-400">{camera.ipAddress ?? 'No endpoint set'}</p>
+                    <p className="text-xs text-slate-400">{camera.endpoint}</p>
                   </div>
                   <div className="ml-2 flex items-center gap-2">
                     <button
@@ -250,9 +251,7 @@ export const CameraControls = ({
                   </div>
                 </div>
               ))}
-              {cameras.length === 0 ? (
-                <p className="text-sm text-slate-500">Add at least one camera to start capturing.</p>
-              ) : null}
+              {cameras.length === 0 ? <p className="text-sm text-slate-500">Add at least one camera to start capturing.</p> : null}
             </div>
           </div>
         </div>

@@ -5,7 +5,15 @@ import { NotificationStack } from './components/NotificationStack'
 import { SensorPanel } from './components/SensorPanel'
 import { useInterval } from './hooks/useInterval'
 import { useLocalStorage } from './hooks/useLocalStorage'
-import { buildApiUrl, downloadBinary, fetchJson, postJson } from './utils/api'
+import {
+  CAMERA_ENDPOINTS,
+  downloadExperimentArchive,
+  fetchSensorData,
+  getCameraHealth,
+  getCameraImageUrl,
+  setLightIntensity,
+  storeDatapoint,
+} from './utils/api'
 import type {
   CameraConfig,
   CameraStatus,
@@ -16,13 +24,22 @@ import type {
   SensorData,
 } from './types'
 
-const DEFAULT_CAMERAS: CameraConfig[] = []
 const CAMERA_STATUS_POLL_MS = 5_000
 const LIVE_IMAGE_REFRESH_MS = 1_000
+const DEFAULT_CAMERAS: CameraConfig[] = CAMERA_ENDPOINTS.map((camera) => ({
+  id: camera.id,
+  name: camera.name,
+  endpoint: camera.endpoint,
+}))
+const DEFAULT_EXPERIMENT_NAME = 'Experiment_001'
+const DEFAULT_CAPTURE_INTERVAL = 30
+const DEFAULT_AUTO_LIGHT = true
 
 const mapCameraStatus = (value?: string | null): CameraStatus => {
   switch (value?.toLowerCase()) {
     case 'online':
+    case 'ok':
+    case 'ready':
       return 'online'
     case 'running':
     case 'active':
@@ -37,20 +54,29 @@ const mapCameraStatus = (value?: string | null): CameraStatus => {
   }
 }
 
-const createNotificationId = () => {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`
-}
-
 const clampInterval = (value: number, min: number, max: number) => {
   if (Number.isNaN(value)) return min
   return Math.min(Math.max(value, min), max)
 }
 
-const DEFAULT_EXPERIMENT_NAME = 'Untitled experiment'
+const createNotificationId = () => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
 
 const App = () => {
-  const [cameraConfigs, setCameraConfigs] = useLocalStorage<CameraConfig[]>('pi-dashboard:cameras', DEFAULT_CAMERAS)
+  const [cameraConfigs, setCameraConfigs] = useLocalStorage<CameraConfig[]>(
+    'pi-dashboard:cameras',
+    DEFAULT_CAMERAS.length > 0
+      ? DEFAULT_CAMERAS
+      : [
+        {
+          id: 'camera-1',
+          name: 'Camera 1',
+          endpoint: 'http://127.0.0.1:8000',
+        },
+      ],
+  )
   const [selectedCameraId, setSelectedCameraId] = useState<string | null>(cameraConfigs[0]?.id ?? null)
   const [cameraStatuses, setCameraStatuses] = useState<Record<string, CameraStatusInfo>>({})
   const [imageRefreshToken, setImageRefreshToken] = useState(Date.now())
@@ -63,15 +89,15 @@ const App = () => {
 
   const [experimentName, setExperimentName] = useState<string>(DEFAULT_EXPERIMENT_NAME)
   const [snapshotName, setSnapshotName] = useState<string>('')
-  const [captureIntervalSeconds, setCaptureIntervalSeconds] = useState<number>(10)
+  const [captureIntervalSeconds, setCaptureIntervalSeconds] = useState<number>(DEFAULT_CAPTURE_INTERVAL)
   const [isCapturing, setIsCapturing] = useState(false)
   const [isCaptureBusy, setIsCaptureBusy] = useState(false)
   const [capturedCount, setCapturedCount] = useState(0)
   const [lastCaptureAt, setLastCaptureAt] = useState<string | null>(null)
   const [captureHistory, setCaptureHistory] = useState<CaptureHistoryItem[]>([])
 
-  const [autoLighting, setAutoLighting] = useState(true)
-  const [lightIntensity, setLightIntensity] = useState(60)
+  const [autoLighting, setAutoLighting] = useState(DEFAULT_AUTO_LIGHT)
+  const [lightIntensity, setLightIntensityState] = useState(60)
   const [isDownloading, setIsDownloading] = useState(false)
 
   const [notifications, setNotifications] = useState<Notification[]>([])
@@ -81,7 +107,6 @@ const App = () => {
       setSelectedCameraId(null)
       return
     }
-
     if (!selectedCameraId || !cameraConfigs.some((camera) => camera.id === selectedCameraId)) {
       setSelectedCameraId(cameraConfigs[0].id)
     }
@@ -148,15 +173,15 @@ const App = () => {
     [pushNotification, selectedCameraId, setCameraConfigs],
   )
 
-  const fetchSensors = useCallback(async () => {
+  const refreshSensorData = useCallback(async () => {
     setIsSensorRefreshing(true)
     try {
-      const data = await fetchJson<Partial<SensorData>>('/data', selectedCameraId ? { cameraId: selectedCameraId } : undefined)
+      const data = await fetchSensorData()
       const enriched: SensorData = {
         temperature: Number(data.temperature ?? sensorData?.temperature ?? 0),
         humidity: Number(data.humidity ?? sensorData?.humidity ?? 0),
         pressure: Number(data.pressure ?? sensorData?.pressure ?? 0),
-        timestamp: data.timestamp ?? new Date().toISOString(),
+        timestamp: data.timestamp ? String(data.timestamp) : new Date().toISOString(),
       }
       setSensorData(enriched)
       setSensorLastUpdated(new Date().toISOString())
@@ -166,59 +191,49 @@ const App = () => {
     } finally {
       setIsSensorRefreshing(false)
     }
-  }, [pushNotification, selectedCameraId, sensorData])
+  }, [pushNotification, sensorData])
 
   useEffect(() => {
-    void fetchSensors()
-  }, [fetchSensors])
+    void refreshSensorData()
+  }, [refreshSensorData])
 
   useInterval(
     () => {
-      void fetchSensors()
+      void refreshSensorData()
     },
     clampInterval(sensorInterval, 1, 3600) * 1000,
   )
 
   const updateCameraStatuses = useCallback(async () => {
     if (cameraConfigs.length === 0) return
-    try {
-      const entries = await Promise.all(
-        cameraConfigs.map(async (camera) => {
-          try {
-            const response = await fetchJson<{ status?: string; message?: string }>(
-              '/health',
-              camera.id ? { cameraId: camera.id } : undefined,
-            )
-
-            const status = mapCameraStatus(response.status)
-            return [
-              camera.id,
-              {
-                status,
-                lastUpdated: new Date().toISOString(),
-                message: response.message,
-              } satisfies CameraStatusInfo,
-            ] as const
-          } catch (error) {
-            console.error(error)
-            return [
-              camera.id,
-              {
-                status: 'offline' as CameraStatus,
-                lastUpdated: new Date().toISOString(),
-                message: 'Health check failed',
-              },
-            ] as const
-          }
-        }),
-      )
-
-      setCameraStatuses(Object.fromEntries(entries))
-    } catch (error) {
-      console.error(error)
-      pushNotification('error', 'Failed to update camera status')
-    }
-  }, [cameraConfigs, pushNotification])
+    const entries = await Promise.all(
+      cameraConfigs.map(async (camera) => {
+        try {
+          const response = await getCameraHealth(camera.endpoint)
+          const status = response.status ?? response.state
+          return [
+            camera.id,
+            {
+              status: mapCameraStatus(status),
+              lastUpdated: new Date().toISOString(),
+              message: typeof status === 'string' ? status : undefined,
+            } satisfies CameraStatusInfo,
+          ] as const
+        } catch (error) {
+          console.error(error)
+          return [
+            camera.id,
+            {
+              status: 'offline' as CameraStatus,
+              lastUpdated: new Date().toISOString(),
+              message: 'Health check failed',
+            },
+          ] as const
+        }
+      }),
+    )
+    setCameraStatuses(Object.fromEntries(entries))
+  }, [cameraConfigs])
 
   useEffect(() => {
     void updateCameraStatuses()
@@ -246,12 +261,9 @@ const App = () => {
   )
 
   const liveImageUrl = useMemo(() => {
-    if (!selectedCameraId) return null
-    return buildApiUrl('/image', {
-      cameraId: selectedCameraId,
-      t: imageRefreshToken,
-    })
-  }, [imageRefreshToken, selectedCameraId])
+    if (!selectedCamera) return null
+    return getCameraImageUrl(selectedCamera.endpoint, imageRefreshToken)
+  }, [imageRefreshToken, selectedCamera])
 
   const handleImageRefresh = useCallback(() => {
     if (!selectedCameraId) return
@@ -260,41 +272,83 @@ const App = () => {
   }, [selectedCameraId])
 
   const ensureLighting = useCallback(async () => {
-    if (!autoLighting || !selectedCameraId) return
+    if (!autoLighting) return
     try {
-      await postJson('/lights', {
-        intensity: lightIntensity,
-        cameraId: selectedCameraId,
-      })
+      await setLightIntensity(lightIntensity)
+      await new Promise((resolve) => window.setTimeout(resolve, 800))
     } catch (error) {
       console.error(error)
       pushNotification('error', 'Failed to adjust lighting')
     }
-  }, [autoLighting, lightIntensity, pushNotification, selectedCameraId])
+  }, [autoLighting, lightIntensity, pushNotification])
+
+  const resetLighting = useCallback(async () => {
+    if (!autoLighting) return
+    try {
+      await setLightIntensity(0)
+    } catch (error) {
+      console.error(error)
+    }
+  }, [autoLighting])
+
+  const fetchCameraFrame = useCallback(async (camera: CameraConfig) => {
+    const response = await fetch(`${camera.endpoint.replace(/\/$/, '')}/image`, {
+      method: 'GET',
+      cache: 'no-store',
+    })
+    if (!response.ok) throw new Error(`Failed to fetch image from ${camera.name} (${response.status})`)
+    const blob = await response.blob()
+    const arrayBuffer = await blob.arrayBuffer()
+    const uint8Array = new Uint8Array(arrayBuffer)
+    let binary = ''
+    uint8Array.forEach((byte) => {
+      binary += String.fromCharCode(byte)
+    })
+    const base64 = window.btoa(binary)
+    return {
+      cameraId: camera.id,
+      contentType: blob.type || 'image/jpeg',
+      data: base64,
+    }
+  }, [])
 
   const handleCapture = useCallback(
     async (automated: boolean) => {
-      if (!selectedCameraId || isCaptureBusy) return
+      if (!selectedCamera || isCaptureBusy) return
       setIsCaptureBusy(true)
 
       try {
         await ensureLighting()
 
-        const nameBase = snapshotName.trim().length > 0 ? snapshotName.trim() : `snapshot-${Date.now()}`
-        const computedSnapshotName = automated ? `${nameBase}-auto` : nameBase
+        const frames = await Promise.all(
+          cameraConfigs.map(async (camera) => {
+            try {
+              return await fetchCameraFrame(camera)
+            } catch (error) {
+              console.error(error)
+              return null
+            }
+          }),
+        )
+
+        const filteredFrames = frames.filter((frame): frame is NonNullable<typeof frame> => Boolean(frame))
 
         const payload = {
-          cameraId: selectedCameraId,
           experimentName: experimentName.trim().length > 0 ? experimentName : DEFAULT_EXPERIMENT_NAME,
-          snapshotName: computedSnapshotName,
+          snapshotName: snapshotName.trim().length > 0 ? snapshotName.trim() : `snapshot-${Date.now()}`,
           automated,
           autoLighting,
           lightIntensity,
-          sensorData,
           timestamp: new Date().toISOString(),
+          cameraFrames: filteredFrames,
+          sensorData,
+          meta: {
+            selectedCameraId: selectedCamera.id,
+            selectedCameraName: selectedCamera.name,
+          },
         }
 
-        await postJson('/store_datapoint_ex', payload)
+        await storeDatapoint(payload)
 
         setCapturedCount((prev) => prev + 1)
         const captureTimestamp = new Date().toISOString()
@@ -304,8 +358,8 @@ const App = () => {
           const next: CaptureHistoryItem[] = [
             {
               id: createNotificationId(),
-              snapshotName: computedSnapshotName,
-              cameraId: selectedCameraId,
+              snapshotName: payload.snapshotName,
+              cameraId: selectedCamera.id,
               timestamp: captureTimestamp,
               automated,
             },
@@ -315,26 +369,28 @@ const App = () => {
         })
 
         if (!automated) {
-          pushNotification('success', `Snapshot "${computedSnapshotName}" saved`)
+          pushNotification('success', `Snapshot "${payload.snapshotName}" saved`)
+          setSnapshotName('')
         }
       } catch (error) {
         console.error(error)
         pushNotification('error', 'Failed to save snapshot')
       } finally {
+        await resetLighting()
         setIsCaptureBusy(false)
-        if (!automated) {
-          setSnapshotName('')
-        }
       }
     },
     [
       autoLighting,
+      cameraConfigs,
       ensureLighting,
       experimentName,
+      fetchCameraFrame,
       isCaptureBusy,
       lightIntensity,
       pushNotification,
-      selectedCameraId,
+      resetLighting,
+      selectedCamera,
       sensorData,
       snapshotName,
     ],
@@ -348,7 +404,7 @@ const App = () => {
   )
 
   const toggleCapture = useCallback(() => {
-    if (!selectedCameraId) {
+    if (!selectedCamera) {
       pushNotification('error', 'Select a camera before starting capture')
       return
     }
@@ -357,14 +413,12 @@ const App = () => {
       pushNotification(next ? 'success' : 'info', next ? 'Capture started' : 'Capture stopped')
       return next
     })
-  }, [pushNotification, selectedCameraId])
+  }, [pushNotification, selectedCamera])
 
   const handleDownloadZip = useCallback(async () => {
     setIsDownloading(true)
     try {
-      const blob = await downloadBinary('/get_compressed_for_experiment', {
-        experimentName: experimentName.trim().length > 0 ? experimentName : undefined,
-      })
+      const blob = await downloadExperimentArchive(experimentName)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -392,7 +446,7 @@ const App = () => {
       <header className="border-b border-slate-800/80 bg-slate-950/60 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold text-white">Raspberry Pi Experiment Console</h1>
+            <h1 className="text-2xl font-semibold text-white">Biofilm Monitoring Dashboard</h1>
             <p className="text-sm text-slate-400">
               Manage multi-camera captures, live sensors, and experiment datasets in real time.
             </p>
@@ -433,7 +487,7 @@ const App = () => {
             refreshInterval={sensorInterval}
             onRefreshIntervalChange={(value) => setSensorInterval(clampInterval(value, 1, 3600))}
             onManualRefresh={() => {
-              void fetchSensors()
+              void refreshSensorData()
             }}
             isRefreshing={isSensorRefreshing}
           />
@@ -454,7 +508,7 @@ const App = () => {
           autoLighting={autoLighting}
           onToggleAutoLighting={setAutoLighting}
           lightIntensity={lightIntensity}
-          onLightIntensityChange={setLightIntensity}
+          onLightIntensityChange={setLightIntensityState}
           onDownloadZip={handleDownloadZip}
           isDownloading={isDownloading}
           captureHistory={captureHistory.map((entry) => ({

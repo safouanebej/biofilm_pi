@@ -31,30 +31,22 @@ export const SensorPanel = ({
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <span>Updated</span>
-          <strong className="text-slate-200">
-            {lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : '—'}
-          </strong>
+          <strong className="text-slate-200">{lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : '—'}</strong>
         </div>
       </div>
 
       <div className="grid flex-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl bg-gradient-to-br from-amber-500/20 via-amber-500/10 to-amber-500/5 p-4 ring-1 ring-amber-500/20">
           <p className="text-sm text-amber-200/80">Temperature</p>
-          <p className="mt-2 text-3xl font-semibold text-amber-100">
-            {formatValue(sensorData?.temperature, '°C')}
-          </p>
+          <p className="mt-2 text-3xl font-semibold text-amber-100">{formatValue(sensorData?.temperature, '°C')}</p>
         </div>
         <div className="rounded-2xl bg-gradient-to-br from-sky-500/20 via-sky-500/10 to-sky-500/5 p-4 ring-1 ring-sky-500/20">
           <p className="text-sm text-sky-200/80">Humidity</p>
-          <p className="mt-2 text-3xl font-semibold text-sky-100">
-            {formatValue(sensorData?.humidity, '%')}
-          </p>
+          <p className="mt-2 text-3xl font-semibold text-sky-100">{formatValue(sensorData?.humidity, '%')}</p>
         </div>
         <div className="rounded-2xl bg-gradient-to-br from-emerald-500/20 via-emerald-500/10 to-emerald-500/5 p-4 ring-1 ring-emerald-500/20">
           <p className="text-sm text-emerald-200/80">Pressure</p>
-          <p className="mt-2 text-3xl font-semibold text-emerald-100">
-            {formatValue(sensorData?.pressure, ' hPa')}
-          </p>
+          <p className="mt-2 text-3xl font-semibold text-emerald-100">{formatValue(sensorData?.pressure, ' hPa')}</p>
         </div>
       </div>
 

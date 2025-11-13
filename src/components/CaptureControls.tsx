@@ -69,9 +69,7 @@ export const CaptureControls = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-white">Capture Control</h2>
-          <p className="text-sm text-slate-400">
-            Configure experiment metadata, capture frequency, and lighting automation.
-          </p>
+          <p className="text-sm text-slate-400">Configure experiment metadata, capture frequency, and lighting automation.</p>
         </div>
         <div className="rounded-full bg-slate-800/80 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-300">
           {isCapturing ? 'Capturing' : 'Idle'}
@@ -85,7 +83,7 @@ export const CaptureControls = ({
             type="text"
             value={experimentName}
             onChange={(event) => onExperimentNameChange(event.target.value)}
-            placeholder="Leaf growth study"
+            placeholder="Experiment_001"
             className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-white outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/40"
           />
         </label>
@@ -120,11 +118,10 @@ export const CaptureControls = ({
               key={preset.value}
               type="button"
               onClick={() => onCaptureIntervalChange(preset.value)}
-              className={`rounded-xl px-3 py-2 text-xs font-medium transition ${
-                captureInterval === preset.value
+              className={`rounded-xl px-3 py-2 text-xs font-medium transition ${captureInterval === preset.value
                   ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
                   : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-              }`}
+                }`}
             >
               {preset.label}
             </button>
@@ -137,23 +134,19 @@ export const CaptureControls = ({
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-slate-200">Auto lighting</p>
-              <p className="text-xs text-slate-400">
-                Adjust intensity before each capture for consistent illumination.
-              </p>
+              <p className="text-xs text-slate-400">Adjust intensity before each capture for consistent illumination.</p>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={autoLighting}
               onClick={() => onToggleAutoLighting(!autoLighting)}
-              className={`relative inline-flex h-7 w-12 items-center rounded-full transition ${
-                autoLighting ? 'bg-amber-400/80' : 'bg-slate-700'
-              }`}
+              className={`relative inline-flex h-7 w-12 items-center rounded-full transition ${autoLighting ? 'bg-amber-400/80' : 'bg-slate-700'
+                }`}
             >
               <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
-                  autoLighting ? 'translate-x-6' : 'translate-x-1'
-                }`}
+                className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${autoLighting ? 'translate-x-6' : 'translate-x-1'
+                  }`}
               />
             </button>
           </div>
@@ -203,8 +196,7 @@ export const CaptureControls = ({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm text-slate-300">
-              Captured datapoints{' '}
-              <span className="text-base font-semibold text-white">{capturedCount.toLocaleString()}</span>
+              Captured datapoints <span className="text-base font-semibold text-white">{capturedCount.toLocaleString()}</span>
             </p>
             <p className="text-xs text-slate-500">
               Last capture · {formatTimestamp(lastCaptureAt)} {selectedCameraName ? `· ${selectedCameraName}` : ''}
@@ -221,11 +213,10 @@ export const CaptureControls = ({
             <button
               type="button"
               onClick={onToggleCapture}
-              className={`rounded-xl px-5 py-2 text-sm font-semibold text-white shadow-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                isCapturing
+              className={`rounded-xl px-5 py-2 text-sm font-semibold text-white shadow-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${isCapturing
                   ? 'bg-rose-500 shadow-rose-500/40 focus-visible:outline-rose-200 hover:bg-rose-400'
                   : 'bg-emerald-500 shadow-emerald-500/40 focus-visible:outline-emerald-200 hover:bg-emerald-400'
-              }`}
+                }`}
             >
               {isCapturing ? 'Stop capture' : 'Start capture'}
             </button>
@@ -254,9 +245,8 @@ export const CaptureControls = ({
                   <p className="text-xs text-slate-500">{new Date(entry.timestamp).toLocaleString()}</p>
                 </div>
                 <span
-                  className={`rounded-full px-2 py-1 text-xs font-semibold uppercase ${
-                    entry.automated ? 'bg-emerald-500/20 text-emerald-200' : 'bg-sky-500/20 text-sky-200'
-                  }`}
+                  className={`rounded-full px-2 py-1 text-xs font-semibold uppercase ${entry.automated ? 'bg-emerald-500/20 text-emerald-200' : 'bg-sky-500/20 text-sky-200'
+                    }`}
                 >
                   {entry.automated ? 'Auto' : 'Manual'}
                 </span>

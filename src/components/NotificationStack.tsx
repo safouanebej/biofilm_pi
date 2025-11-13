@@ -14,10 +14,7 @@ const notificationColors: Record<Notification['type'], string> = {
 
 export const NotificationStack = ({ notifications, onDismiss }: NotificationStackProps) => {
   useEffect(() => {
-    const timers = notifications.map((notification) =>
-      window.setTimeout(() => onDismiss(notification.id), 5000),
-    )
-
+    const timers = notifications.map((notification) => window.setTimeout(() => onDismiss(notification.id), 5000))
     return () => {
       timers.forEach((id) => window.clearTimeout(id))
     }

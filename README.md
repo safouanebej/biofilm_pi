@@ -1,74 +1,62 @@
-# Raspberry Pi Experiment Console
+# Biofilm Monitoring Dashboard (React)
 
-A modern React + TailwindCSS dashboard that mirrors the existing NiceGUI workflow for multi-camera monitoring, sensor telemetry, and automated data capture on a Raspberry Pi 4.
+Modern React + TailwindCSS frontend that mirrors the existing NiceGUI dashboard for multi-camera monitoring, sensor telemetry, automated capture, and archive downloads on a Raspberry Pi 4.
 
-## Features
-
-- Switchable live feeds for multiple IP cameras with status indicators.
-- Real-time temperature, humidity, and pressure cards with configurable refresh interval.
-- Manual and interval-based snapshot capture, experiment metadata, and lighting automation.
-- Downloadable ZIP bundles of stored sensor readings and captured images.
-- Toast notifications for key actions and errors.
-- Modular code ready for future AI integrations.
-
-## Prerequisites
-
-- Node.js 18+ (Node 22 LTS recommended on Raspberry Pi 4).
-- npm 9+.
-- Access to the backend API that exposes:
-  - `/image`
-  - `/health`
-  - `/data`
-  - `/lights`
-  - `/store_datapoint_ex`
-  - `/get_compressed_for_experiment`
-
-## Getting Started
+## Quick Start
 
 ```bash
 git clone <repo-url>
 cd pi-dashboard
+cp env.example .env   # edit values if your network differs
 npm install
+npm run dev           # or npm run build && npm run preview
 ```
 
-### Configure the Backend URL
+> **Important:** the `.env` file is required so the frontend knows how to reach the camera, sensor, lighting, and storage services. The defaults in `env.example` match the live NiceGUI deployment you shared:
+>
+> - Cameras: `192.168.7.2:18081`, `192.168.8.2:18081`
+> - Sensors & storage: `http://192.168.7.2:18180`
+> - Lights: `http://192.168.7.12:9002`
 
-Copy `env.example` to `.env` and set the backend address that matches your environment:
+Adjust any of these if your network layout changes.
 
-```
-VITE_BACKEND_URL=http://<pi-host-or-ip>:<port>
-```
+## Scripts
 
-- Use an IP or hostname accessible from the user’s network (e.g. `http://192.168.1.25:8000`).
-- Omit the trailing slash; the frontend handles path concatenation.
-- If the frontend is served from the same origin as the backend, the `.env` file can be omitted.
+- `npm run dev` – start Vite dev server with hot reload.
+- `npm run build` – type-check and generate a production bundle.
+- `npm run preview` – serve the production bundle locally.
 
-### Network-Dependent Settings
+## Configuration Reference
 
-- **Camera endpoints:** Per-user configuration happens inside the UI under *Manage* → the camera list is stored in browser `localStorage`, so each operator can add cameras matching their network topology without touching source code.
-- **Lighting presets:** Auto-light values are also per-browser and can be tuned via the UI sliders.
-- **Sensor cadence:** Refresh intervals are configurable per session within the UI.
+| Variable | Description | Default |
+| --- | --- | --- |
+| `VITE_CAMERA_SERVERS` | Comma-separated list of camera endpoints (IP:PORT) serving `/image` and `/health`. | `192.168.7.2:18081,192.168.8.2:18081` |
+| `VITE_SENSOR_SERVER` | Base URL exposing `/data` for temperature, humidity, pressure. | `http://192.168.7.2:18180` |
+| `VITE_LIGHT_SERVER` | Base URL exposing `/lights?intensity=X`. | `http://192.168.7.12:9002` |
+| `VITE_STORAGE_SERVER` | Base URL exposing `/store_datapoint_ex` and `/get_compressed_for_experiment`. | `http://192.168.7.2:18180` |
 
-## Available Scripts
+Optional overrides:
 
-- `npm run dev` – start the Vite dev server (hot reload).
-- `npm run build` – type-check and create an optimized production bundle.
-- `npm run preview` – serve the production build locally for smoke tests.
+- `VITE_DEFAULT_EXPERIMENT` – initial experiment name (defaults to `Experiment_001`).
+- `VITE_CAPTURE_INTERVAL_SECONDS` – default capture cadence in seconds (defaults to `30`).
+- `VITE_AUTO_LIGHTING` – set to `false` to disable auto-light during captures.
+
+## Repository Layout
+
+- `src/App.tsx` – application shell, timers, API coordination.
+- `src/components/` – modular UI (camera management, sensors, capture controls, notifications).
+- `src/hooks/` – custom hooks for intervals and persistent settings.
+- `src/utils/api.ts` – wrappers for camera, sensor, lighting, and storage calls.
+- `env.example` – template for required environment variables.
+- `tailwind.config.js`, `postcss.config.js` – styling configuration.
 
 ## Deployment Notes
 
-1. Build on the Pi (or another machine) using `npm run build`.
-2. Serve the `dist/` directory with any static file server (e.g. `vite preview`, `serve`, Nginx).
-3. Ensure the backend API is reachable at the URL configured in `.env`.
-4. Share the repository URL; teammates only need to run the steps in *Getting Started* and adjust their `.env`/camera list as described above.
+1. Copy `env.example` to `.env` on the Pi and confirm the IPs match your services.
+2. Run `npm install` once (Node.js 18+ recommended).
+3. For development, `npm run dev` on the Pi exposes the app at `http://<pi>:5173`.
+4. For production, `npm run build` and serve `dist/` with your preferred static server (e.g. `vite preview --host`, `serve`, or Nginx).
+5. Ensure the Pi can reach the camera, sensor, light, and storage endpoints over the network.
 
-## Repository Structure
-
-- `src/App.tsx` – glue logic for state management and API coordination.
-- `src/components/` – UI modules (camera viewer, sensors, capture controls, notifications).
-- `src/hooks/` – reused hooks (interval timers, local storage).
-- `src/utils/api.ts` – helper for backend fetches and downloads.
-- `tailwind.config.js` / `postcss.config.js` – styling setup.
-
-Feel free to fork or extend modules (e.g. add AI inference panels) without altering the core dashboard flow.
+Once pushed to GitHub, your teammates can clone the repo, run the same steps, and the dashboard will behave like the original NiceGUI deployment—live feeds, sensor updates, interval captures, lighting automation, and archive downloads. Adjust the `.env` file per location as needed.
 

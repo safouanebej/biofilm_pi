@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 export function useInterval(callback: () => void, delay: number | null) {
-  const savedCallback = useRef<() => void>(() => {})
+  const savedCallback = useRef<() => void>(() => { })
 
   useEffect(() => {
     savedCallback.current = callback
@@ -10,11 +10,10 @@ export function useInterval(callback: () => void, delay: number | null) {
   useEffect(() => {
     if (delay === null) return undefined
 
-    const tick = () => {
-      savedCallback.current?.()
-    }
+    const id = window.setInterval(() => {
+      savedCallback.current()
+    }, delay)
 
-    const id = window.setInterval(tick, delay)
     return () => window.clearInterval(id)
   }, [delay])
 }
